@@ -1,5 +1,8 @@
 import { useForm } from 'react-hook-form'
+import { useState, useEffect } from 'react'
+import { obtenerMensajes, crearMensaje } from '../services/mensaje.js'
 import TarjetaMensaje from '../components/TarjetaMensaje.jsx'
+import Mensaje from '../components/Mensaje.jsx'
 
 
 // 🗑️ Borra esto cuando tengas los datos reales
@@ -19,11 +22,32 @@ export default function Muro() {
         formState: { errors, isSubmitting },
     } = useForm({ defaultValues: { autor: '', contenido: '' } })
 
+    const [mensajes, setMensajes] = useState([])
+    const [error, setError] = useState(null)
+    const [aviso, setAviso] = useState(null)
+
     const largo = watch('contenido')?.length ?? 0
 
+    useEffect(() => {
+        obtenerMensajes()
+            .then((data) => setMensajes(data))
+            .catch((err) => setError(err.message))
+    }, [])
+
     async function onSubmit(datos) {
-        console.log('Datos del formulario:', datos)
-        reset()
+        try {
+            const nuevo = await crearMensaje({
+                autor: datos.autor.trim(),
+                contenido: datos.contenido.trim(),
+            })
+            console.log(nuevo)
+            setMensajes([nuevo, ...mensajes])
+            setAviso({ tipo: 'exito', texto: '¡Mensaje publicado en el anuario!' })
+            reset()
+        } catch (err) {
+            console.log(err)
+            setAviso({ tipo: 'error', texto: `No se pudo publicar: ${err.message}` })
+        }
     }
 
     return (
@@ -32,6 +56,8 @@ export default function Muro() {
                 <h1>Muro del Anuario</h1>
                 <p>Deja un mensaje para tus compañeros. Se guarda en Supabase.</p>
             </div>
+
+            {aviso && <Mensaje tipo={aviso.tipo} texto={aviso.texto} />}
 
             <form className="formulario tarjeta" onSubmit={handleSubmit(onSubmit)}>
                 <div className="campo">
@@ -66,11 +92,15 @@ export default function Muro() {
                 </button>
             </form>
 
+            {error && <Mensaje tipo="error" texto={error} />}
+            {!error && mensajes.length === 0 && (
+                <Mensaje tipo="info" texto="Todavía no hay mensajes. ¡Sé el primero!" />
+            )}
+
             <section className="lista">
-                <div className="ejemplo">
-                    <div className="ejemplo-aviso">Tarjeta de ejemplo · bórrala</div>
-                    <TarjetaMensaje mensaje={mensajeDeEjemplo} />
-                </div>
+                {mensajes.map((mensaje) => (
+                    <TarjetaMensaje key={mensaje.id} mensaje={mensaje} />
+                ))}
             </section>
         </>
     )
